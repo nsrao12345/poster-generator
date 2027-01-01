@@ -148,6 +148,21 @@
 
         .bottom-gifts { position: absolute; bottom: 20px; right: 25px; width: 300px; z-index: 5; }
         .footer-tag { position: absolute; bottom: 25px; width:100%; text-align: center; font-size: 14px; font-weight: bold; color: #666; }
+
+        /* --- Mewar Night design (option) --- */
+        #art { display:none; position:absolute; top:0; left:0; width:100%; height:100%; }
+        .theme-mewar { --header-red:#2a0a2e; --primary-dark:#ffd97a; --cream-bg:#140b33; --gold-border:#e8b84a; }
+        .theme-mewar #art { display:block; }
+        .theme-mewar .poster-header { background:transparent; border:0; }
+        .theme-mewar .scallop-trim { display:none; }
+        .theme-mewar .amount-box { background:rgba(20,8,40,.8); }
+        .theme-mewar .message { color:#fff6e0; background:rgba(20,8,40,.72); border-radius:18px; padding:8px 18px; }
+        .theme-mewar .photo-frame { border:0; border-radius:0; background:transparent; box-shadow:none; }
+        .theme-mewar .footer-tag { color:#ffd97a; }
+        #preview { display:none; position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.92); flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:16px; box-sizing:border-box; }
+        #preview img { max-width:100%; max-height:65vh; }
+        #preview p { color:#fff; margin:0; text-align:center; font-size:14px; }
+        #preview .btn { max-width:320px; }
     </style>
 </head>
 <body>
@@ -155,6 +170,13 @@
 <div class="container">
     <div class="controls">
         <h2>पोस्टर बनाएं</h2>
+        <div class="input-group">
+            <label>डिज़ाइन चुनें (Design)</label>
+            <select onchange="$('poster').classList.toggle('theme-mewar', this.value === 'mewar'); paintPhoto()" autocomplete="off">
+                <option value="">क्लासिक (Original)</option>
+                <option value="mewar">मेवाड़ रात्रि (Udaipur Night)</option>
+            </select>
+        </div>
         <div class="input-group">
             <label>अवसर चुनें (Event Type)</label>
             <select id="templateType" onchange="changeTemplate(this.value)">
@@ -194,6 +216,7 @@
 
     <div class="poster-wrapper">
         <div class="poster" id="poster">
+            <img id="art" alt="">
             <div class="scallop-h scallop-top"></div>
             <div class="scallop-h scallop-bottom"></div>
             <div class="scallop-v scallop-left"></div>
@@ -230,7 +253,15 @@
     </div>
 </div>
 
+<div id="preview">
+    <img id="previewImg" alt="Poster">
+    <p>iPhone पर: फोटो को दबाकर रखें और "Save to Photos" चुनें</p>
+    <button class="btn" id="shareBtn" onclick="sharePoster()">शेयर / सेव करें</button>
+    <button class="btn" onclick="$('preview').style.display='none'">बंद करें</button>
+</div>
+
 <script>
+    const $ = id => document.getElementById(id);
     let currentTemplate = "self";
 
     function scalePosterForMobile() {
@@ -251,7 +282,7 @@
     window.onload = () => {
         scalePosterForMobile();
         const today = new Date();
-        const formattedDate = today.toISOString().split('T')[0];
+        const formattedDate = new Date(today - today.getTimezoneOffset() * 60000).toISOString().split('T')[0];
         document.getElementById("inputDate").value = formattedDate;
         updateDate(formattedDate);
         changeTemplate('self');
@@ -314,64 +345,196 @@
         document.getElementById("messageDisplay").innerText = text;
     }
 
-    function handlePhotoUpload(event) {
-        const file = event.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (e) => document.getElementById("displayPhoto").src = e.target.result;
-            reader.readAsDataURL(file);
-        }
+const blankPhoto = document.getElementById('displayPhoto').src;
+let userPhoto = null;
+const ARCH = 'M8,592V250Q8,200 50,190Q40,130 100,120Q105,65 170,68Q195,20 240,6Q285,20 310,68Q375,65 380,120Q440,130 430,190Q472,200 472,250V592Z';
+
+// Draws the photo; in the Udaipur design it is cut into a jharokha arch
+function paintPhoto() {
+    const arch = $('poster').classList.contains('theme-mewar');
+    const c = document.createElement('canvas');
+    c.width = arch ? 960 : 768; c.height = arch ? 1200 : 968;
+    if (!arch && !userPhoto) { $('displayPhoto').src = blankPhoto; return; }
+    const x = c.getContext('2d');
+    x.scale(c.width / 480, c.height / 600);
+    const path = new Path2D(ARCH);
+    x.save();
+    if (arch) x.clip(path);
+    x.fillStyle = '#f3e6c8';
+    x.fillRect(0, 0, 480, 600);
+    if (userPhoto) {
+        const k = Math.max(480 / userPhoto.width, 600 / userPhoto.height);
+        x.drawImage(userPhoto, (480 - userPhoto.width * k) / 2, (600 - userPhoto.height * k) / 2, userPhoto.width * k, userPhoto.height * k);
     }
+    x.restore();
+    if (arch) {
+        x.strokeStyle = '#e8b84a'; x.lineWidth = 12; x.stroke(path);
+        x.strokeStyle = '#7a1030'; x.lineWidth = 3; x.stroke(path);
+    }
+    $('displayPhoto').src = c.toDataURL('image/png');
+}
 
-    function downloadPoster() {
-        const btn = document.getElementById("downloadBtn");
-        const originalText = btn.innerText;
-        btn.innerText = "⏳ Generating...";
-        btn.disabled = true;
+// Night sky, marigold toran, lake palace and diyas, drawn as one SVG
+function drawArt() {
+    const dot = (x, y, r, f, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
+    let a = `<svg xmlns="http://www.w3.org/2000/svg" width="776" height="1398"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a0a2e"/><stop offset=".55" stop-color="#1b1148"/><stop offset=".85" stop-color="#7a2450"/><stop offset="1" stop-color="#0d1a3a"/></linearGradient></defs><rect width="776" height="1398" fill="url(#s)"/>`;
+    for (let i = 0; i < 90; i++) a += dot((i * 137) % 776, 230 + (i * 89) % 800, 1 + (i % 3) * .6, '#ffe9b0', .6);
+    [360, 310, 265].forEach(r => a += dot(388, 590, r, '#ffcf6b', .07));
+    for (let s = 0; s < 4; s++) for (let i = 0; i <= 12; i++)
+        a += dot(s * 194 + i * 16, 212 + Math.sin(i / 12 * Math.PI) * 34, 10, i % 2 ? '#ff8a00' : '#ffc414');
+    [22, 60, 716, 754].forEach((x, n) => { for (let i = 0; i < (n === 0 || n === 3 ? 22 : 13); i++) a += dot(x, 232 + i * 19, 9, i % 3 ? '#ff8a00' : '#ffc414'); });
+    // palace skyline
+    const dome = (x, y, w) => `<path d="M${x},${y}q0,${-w * .7} ${w / 2},${-w * .8}q${w / 2},${w * .1} ${w / 2},${w * .8}z"/>`;
+    a += '<g fill="#0b0720"><rect y="1290" width="776" height="30"/>';
+    [[20,1240,80],[110,1210,60],[180,1250,90],[280,1225,50],[450,1225,50],[510,1250,90],[610,1210,60],[680,1240,80]].forEach(([x, y, w]) =>
+        a += `<rect x="${x}" y="${y}" width="${w}" height="${1295 - y}"/>` + dome(x, y, w));
+    a += '</g>';
+    for (let x = 30; x < 760; x += 26) a += `<path d="M${x},1290v-14a5,6 0 0 1 10,0v14z" fill="#ffc95c"/>`;
+    for (let i = 0; i < 60; i++) a += `<rect x="${(i * 113) % 750}" y="${1326 + (i * 7) % 34}" width="${10 + i % 20}" height="2" fill="#ffc95c" opacity=".45"/>`;
+    [45, 125, 651, 731].forEach(x => a += dot(x, 1352, 22, '#ffb020', .25) + `<path d="M${x - 24},1366q24,26 48,0z" fill="#b5541c"/><path d="M${x},1366q-11,-14 0,-32q11,18 0,32z" fill="#ffd54a"/>`);
+    $('art').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(a + '</svg>');
+}
 
-        const posterElement = document.getElementById("poster");
-        const wrapperElement = document.querySelector('.poster-wrapper');
-        const originalTransform = posterElement.style.transform;
-        const originalHeight = wrapperElement.style.height;
+// If bg.jpg is in the same folder, it replaces the drawn background
+function loadBackground() {
+    const bg = new Image();
+    bg.onload = () => $('art').src = bg.src;
+    bg.src = 'bg.jpg';
+}
 
-        posterElement.style.transform = 'none';
-        wrapperElement.style.height = 'auto';
+function handlePhotoUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+            userPhoto = img;
+            paintPhoto();
+        };
+        img.onerror = () => alert('यह फोटो नहीं खुली। कृपया JPG या PNG चुनें।');
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
 
-        html2canvas(posterElement, { scale: 2, useCORS: true, backgroundColor: "#fdfbf7" }).then(canvas => {
-            posterElement.style.transform = originalTransform;
-            wrapperElement.style.height = originalHeight;
+// ----- iPhone / iPad only. Android and PC use downloadPoster() as before -----
+const onIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-            canvas.toBlob(blob => {
-                const file = new File([blob], "Pateshwar_Status.png", { type: "image/png" });
-                const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+// Safari can refuse to export a canvas that used SVG, so turn SVGs into PNGs first
+function toPng(src, w, h) {
+    return new Promise(done => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const c = document.createElement('canvas');
+                c.width = w || img.width; c.height = h || img.height;
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                done(c.toDataURL('image/png'));
+            } catch (e) { done(null); }
+        };
+        img.onerror = () => done(null);
+        img.src = src;
+    });
+}
 
-                if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
-                    navigator.share({ files: [file], title: 'Poster' })
-                    .then(() => resetBtn(btn, originalText))
-                    .catch(() => resetBtn(btn, originalText));
-                } else {
-                    const link = document.createElement("a");
-                    link.href = window.URL.createObjectURL(blob);
-                    link.download = "Pateshwar_Status.png";
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    setTimeout(() => window.URL.revokeObjectURL(link.href), 100);
-                    resetBtn(btn, originalText);
+async function downloadForIOS() {
+    const btn = $('downloadBtn');
+    const label = btn.innerText;
+    btn.innerText = '⏳ Generating...';
+    btn.disabled = true;
+    try {
+        await document.fonts.ready;
+        const parts = '.scallop-h, .scallop-v, .scallop-trim';
+        const pngs = await Promise.all([...$('poster').querySelectorAll(parts)].map(el => {
+            const url = getComputedStyle(el).backgroundImage.match(/url\("?(.*?)"?\)/);
+            return url ? toPng(url[1]) : null;
+        }));
+        const artSrc = $('art').getAttribute('src') || '';
+        const art = artSrc.startsWith('data:image/svg') ? await toPng(artSrc, 776, 1398) : null;
+
+        // plain = second try without decorations, if Safari still refuses
+        const render = async plain => {
+            const canvas = await html2canvas($('poster'), {
+                scale: 2, useCORS: true, backgroundColor: null,
+                onclone: async doc => {
+                    const poster = doc.getElementById('poster');
+                    poster.style.transform = 'none';
+                    doc.querySelector('.poster-wrapper').style.cssText = 'height:auto;overflow:visible';
+                    poster.querySelectorAll(parts).forEach((el, i) => {
+                        if (plain || !pngs[i]) el.style.display = 'none';
+                        else el.style.backgroundImage = `url("${pngs[i]}")`;
+                    });
+                    const img = doc.getElementById('art');
+                    if (plain) img.remove();
+                    else if (art) { img.src = art; await img.decode().catch(() => {}); }
                 }
-            }, 'image/png');
-        }).catch(err => {
-            posterElement.style.transform = originalTransform;
-            wrapperElement.style.height = originalHeight;
-            alert("Error: " + err.message);
-            resetBtn(btn, originalText);
-        });
-    }
+            });
+            return canvas.toDataURL('image/png');
+        };
+        const url = await render(false).catch(() => render(true));
 
-    function resetBtn(btn, text) {
-        btn.innerText = text;
-        btn.disabled = false;
+        const blob = await (await fetch(url)).blob();
+        posterFile = new File([blob], 'Pateshwar_Status.png', { type: 'image/png' });
+        $('previewImg').src = url;
+        $('shareBtn').style.display = navigator.canShare && navigator.canShare({ files: [posterFile] }) ? 'block' : 'none';
+        $('preview').style.display = 'flex';
+    } catch (err) {
+        alert('Error: ' + err.message + (location.protocol === 'file:' ? ' (वेब लिंक से खोलें)' : ''));
     }
+    btn.innerText = label;
+    btn.disabled = false;
+}
+
+async function downloadPoster() {
+        if (onIOS) return downloadForIOS();
+    const btn = $('downloadBtn');
+    const label = btn.innerText;
+    btn.innerText = '⏳ Generating...';
+    btn.disabled = true;
+    try {
+        await document.fonts.ready;
+        const canvas = await html2canvas($('poster'), {
+            scale: 2, useCORS: true, backgroundColor: null,
+            onclone: doc => {
+                doc.getElementById('poster').style.transform = 'none';
+                doc.querySelector('.poster-wrapper').style.cssText = 'height:auto;overflow:visible';
+            }
+        });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        if (!blob) throw new Error('Image could not be created');
+        posterFile = new File([blob], 'Pateshwar_Status.png', { type: 'image/png' });
+        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIOS) {
+            $('previewImg').src = canvas.toDataURL('image/png');
+            $('shareBtn').style.display = navigator.canShare && navigator.canShare({ files: [posterFile] }) ? 'block' : 'none';
+            $('preview').style.display = 'flex';
+        } else {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = posterFile.name;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        }
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+    btn.innerText = label;
+    btn.disabled = false;
+}
+
+function sharePoster() {
+    navigator.share({ files: [posterFile] }).catch(err => {
+        if (err.name !== 'AbortError') alert('फोटो को दबाकर रखें और Save to Photos चुनें।');
+    });
+}
+
+drawArt();
+loadBackground();
 </script>
 </body>
 </html>
